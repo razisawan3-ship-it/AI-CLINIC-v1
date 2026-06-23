@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { AssessmentPanel } from "./SymptomChecker";
 import { ArrowRight, Loader2, ArrowUp, Sparkle, CheckCircle2 } from "lucide-react";
 import { toast, Toaster } from "sonner";
+import { ShareButton } from "@/components/ShareButton";
 
 const STEPS = ["Demographics", "Chief complaint", "History", "Dialogue"];
 
@@ -156,6 +157,9 @@ export default function Assessment() {
 
         <div className="space-y-6">
           <AssessmentPanel assessment={result} />
+          {result && assessmentId && (
+            <ShareButton sourceKind="assessment" sourceId={assessmentId} label="Share with doctor" className="w-full justify-center" testId="share-assessment-btn" />
+          )}
         </div>
       </div>
     </AppLayout>

@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { Mic, Square, Loader2, CheckCircle2, FileAudio } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { UrgencyBadge } from "./ReportAnalyzer";
+import { ShareButton } from "@/components/ShareButton";
 
 export default function VoiceAnalyzer() {
   const [recording, setRecording] = useState(false);
@@ -12,11 +13,12 @@ export default function VoiceAnalyzer() {
   const [transcript, setTranscript] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [resultId, setResultId] = useState(null);
   const [history, setHistory] = useState([]);
   const mediaRef = useRef(null);
   const chunksRef = useRef([]);
 
-  const loadHistory = async () => { try { const { data } = await api.get("/ai/voice-analyses"); setHistory(data); } catch {} };
+  const loadHistory = async () => { try { const { data } = await api.get("/ai/voice-analyses"); setHistory(data); } catch { /* */ } };
   useEffect(() => { loadHistory(); }, []);
 
   const start = async () => {
@@ -43,7 +45,7 @@ export default function VoiceAnalyzer() {
     if (audioBlob) fd.append("file", new File([audioBlob], "recording.webm", { type: "audio/webm" }));
     try {
       const { data } = await api.post("/ai/voice-analyze", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      setResult(data.result); toast.success("Voice analyzed");
+      setResult(data.result); setResultId(data.id); toast.success("Voice analyzed");
       loadHistory();
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Analysis failed");
@@ -89,7 +91,10 @@ export default function VoiceAnalyzer() {
             <div className="glass-strong rounded-3xl p-7 space-y-4">
               <div className="flex items-center justify-between">
                 <div><div className="eyebrow">AI voice analysis</div><h3 className="font-display text-xl font-medium mt-1">Voice + symptom inference</h3></div>
-                <UrgencyBadge urgency={result.urgency} />
+                <div className="flex items-center gap-2">
+                  <UrgencyBadge urgency={result.urgency} />
+                  {resultId && <ShareButton sourceKind="voice" sourceId={resultId} label="Share" testId="share-voice-btn" />}
+                </div>
               </div>
               {result.transcript && <p className="text-sm text-[hsl(var(--text-secondary))] italic">"{result.transcript}"</p>}
               {Array.isArray(result.audio_observations) && result.audio_observations.length > 0 && (
@@ -126,7 +131,7 @@ export default function VoiceAnalyzer() {
             <div className="mt-3 space-y-2 max-h-96 overflow-y-auto scrollbar-thin">
               {history.length === 0 && <div className="text-sm text-[hsl(var(--text-muted))] py-3">Nothing yet.</div>}
               {history.map((r) => (
-                <button key={r.id} onClick={() => setResult(r.ai_result)} className="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-[hsl(var(--bg-alt))]">
+                <button key={r.id} onClick={() => { setResult(r.ai_result); setResultId(r.id); }} className="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-[hsl(var(--bg-alt))]">
                   <div className="size-9 rounded-lg bg-[hsl(var(--bg-alt))] grid place-items-center"><FileAudio className="size-4 text-[hsl(var(--brand))]" /></div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{r.transcript?.slice(0, 40) || "Recording"}</div>

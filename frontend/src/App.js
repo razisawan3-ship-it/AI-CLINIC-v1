@@ -19,6 +19,8 @@ import Appointments from "@/pages/Appointments";
 import EmergencyCenter from "@/pages/EmergencyCenter";
 import Notifications from "@/pages/Notifications";
 import AdminDashboard from "@/pages/AdminDashboard";
+import SharedReports from "@/pages/SharedReports";
+import SharedReport from "@/pages/SharedReport";
 import "@/App.css";
 
 function AppInner() {
@@ -32,6 +34,7 @@ function AppInner() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/shared/:token" element={<SharedReport />} />
 
       <Route path="/dashboard" element={<ProtectedRoute><PatientDashboard /></ProtectedRoute>} />
       <Route path="/assessment" element={<ProtectedRoute><Assessment /></ProtectedRoute>} />
@@ -45,6 +48,7 @@ function AppInner() {
       <Route path="/appointments" element={<ProtectedRoute><Appointments /></ProtectedRoute>} />
       <Route path="/emergency" element={<ProtectedRoute><EmergencyCenter /></ProtectedRoute>} />
       <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
+      <Route path="/shares" element={<ProtectedRoute><SharedReports /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminDashboard /></ProtectedRoute>} />
     </Routes>
   );

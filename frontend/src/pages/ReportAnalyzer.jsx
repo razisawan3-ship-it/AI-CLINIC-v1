@@ -3,15 +3,17 @@ import AppLayout from "@/components/AppLayout";
 import { api } from "@/lib/api";
 import { Upload, Loader2, FileText, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast, Toaster } from "sonner";
+import { ShareButton } from "@/components/ShareButton";
 
 export default function ReportAnalyzer() {
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [resultId, setResultId] = useState(null);
   const [history, setHistory] = useState([]);
 
   const loadHistory = async () => {
-    try { const { data } = await api.get("/ai/report-analyses"); setHistory(data); } catch {}
+    try { const { data } = await api.get("/ai/report-analyses"); setHistory(data); } catch { /* */ }
   };
   useEffect(() => { loadHistory(); }, []);
 
@@ -22,6 +24,7 @@ export default function ReportAnalyzer() {
     try {
       const { data } = await api.post("/ai/report-analyze", fd, { headers: { "Content-Type": "multipart/form-data" } });
       setResult(data.result);
+      setResultId(data.id);
       toast.success("Report analyzed");
       loadHistory();
     } catch (e) {
@@ -109,7 +112,7 @@ export default function ReportAnalyzer() {
             <div className="mt-3 space-y-2 max-h-96 overflow-y-auto scrollbar-thin">
               {history.length === 0 && <div className="text-sm text-[hsl(var(--text-muted))] py-3">No reports analyzed yet.</div>}
               {history.map((r) => (
-                <button key={r.id} onClick={() => setResult(r.ai_result)} className="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-[hsl(var(--bg-alt))]">
+                <button key={r.id} onClick={() => { setResult(r.ai_result); setResultId(r.id); }} className="w-full text-left flex items-center gap-3 p-3 rounded-xl hover:bg-[hsl(var(--bg-alt))]">
                   <div className="size-9 rounded-lg bg-[hsl(var(--bg-alt))] grid place-items-center"><FileText className="size-4 text-[hsl(var(--brand))]" /></div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{r.filename}</div>

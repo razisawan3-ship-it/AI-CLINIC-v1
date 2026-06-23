@@ -12,6 +12,7 @@ from routers_records import router as records_router
 from routers_doctors import router as doctors_router
 from routers_admin import router as admin_router
 from routers_uploads import router as uploads_router
+from routers_shares import router as shares_router, public_router as shares_public_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
@@ -40,6 +41,8 @@ api.include_router(records_router)
 api.include_router(doctors_router)
 api.include_router(admin_router)
 api.include_router(uploads_router)
+api.include_router(shares_router)
+api.include_router(shares_public_router)
 
 app.include_router(api)
 
