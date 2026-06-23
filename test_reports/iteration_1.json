@@ -1,0 +1,45 @@
+{
+  "summary": "Tested AI Clinic backend (24 pytest tests, all green after my fixes) and frontend (landing, login, dashboard, symptom checker, emergency, admin). Backend AI flows (symptom-check, assessment/start, report-analyze, image-analyze, voice-analyze, emergency-check) all return 200 with parsed JSON. Doctor finder Overpass API returns 60+ NYC places. Admin RBAC works (patient redirected from /admin to /dashboard, admin sees full console with KPIs, chart, users table, emergency queue, audit log). One critical frontend bug: Doctor Finder crashes with Leaflet 'Map container is already initialized' under React.StrictMode — page is unusable.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/records, /api/family, /api/appointments", "issue": "Returned 500 due to MongoDB ObjectId in response (insert_one mutates doc with _id). FIXED by popping _id before return in /app/backend/routers_records.py."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DoctorFinder (/doctors)", "issue": "Page throws 'Map container is already initialized' runtime error — Leaflet re-init under React.StrictMode (useEffect runs twice). Entire Doctor Finder page is non-functional; users see a red error overlay and cannot search or click 'My location'. Suggested fixes: (1) remove React.StrictMode in /app/frontend/src/index.js, OR (2) wrap MapContainer to mount only once (e.g., via state guard or key remount), OR (3) upgrade react-leaflet and handle cleanup properly.", "selector": "/doctors route, react-leaflet MapContainer", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Patient Dashboard", "issues": ["Recharts container width(-1) console warnings — chart parent has indeterminate width on first paint. Cosmetic only; chart renders eventually."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ai_clinic.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix DoctorFinder Leaflet 'Map container is already initialized' error — the /doctors page is currently broken. Recommend mounting MapContainer once via a stable key or remove StrictMode for this app since it doubles-up react-leaflet init.",
+    "Optionally enforce a global Mongo helper that strips _id before returning inserted docs to avoid future ObjectId serialization regressions."
+  ],
+  "critical_code_review_comments": [
+    "routers_records.py originally returned the mutated insert_one doc which leaks ObjectId — fixed locally but consider a helper `serialize(doc)` reused across routers.",
+    "core.notify/audit insert_one results are not returned so they are safe.",
+    "routers_doctors.py raises 503 if all Overpass mirrors fail — good resiliency. Consider caching geocode results to reduce Nominatim load.",
+    "AssessmentPanel/DoctorFinder rely on react-leaflet which fights React.StrictMode — guard the map init."
+  ],
+  "updated_files": [
+    "/app/backend/routers_records.py",
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_ai_clinic.py"
+  ],
+  "success_rate": {"backend": "100% (24/24)", "frontend": "~85% (Doctor Finder broken)"},
+  "test_credentials": "patient@clinic.com / password (patient), admin@clinic.com / password (super_admin), doctor@clinic.com / password (doctor) — seeded by backend.",
+  "seed_data_creation": "None — used seeded accounts only. Test records/family/appointments are prefixed TEST_ and remain in DB (delete endpoints exercised for records & family).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests are in /app/backend/tests/test_ai_clinic.py. AI tests take ~50s total. After main agent fixes DoctorFinder, re-test /doctors using data-testid='doctors-search-input' and 'doctors-detect-btn'. Records POST 500-bug is fixed (ObjectId pop). Admin RBAC verified — /admin redirects patient back to /dashboard.",
+  "rca_of_the_issue": "1) Records 500: MongoDB driver mutates the inserted dict by setting `_id` (ObjectId). FastAPI/Pydantic cannot serialize ObjectId, so the response failed with 'ObjectId not iterable' + 'vars() argument must have __dict__ attribute'. Fix: pop _id before return. 2) DoctorFinder crash: React 18 StrictMode invokes effects twice in dev. react-leaflet's MapContainer attaches Leaflet to a DOM node and re-initialization throws because Leaflet stores _leaflet_id on the container. Fix: avoid double-init by stable keying, conditional mount, or remove StrictMode."
+}
