@@ -1,139 +1,126 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import AppLayout from "@/components/AppLayout";
+import AdminLayout from "@/components/AdminLayout";
 import { api } from "@/lib/api";
-import { Users, Stethoscope, Brain, Siren, TrendingUp, ScrollText, ShieldCheck, Search } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, BarChart } from "recharts";
+import {
+  Users, Building2, Brain, Siren, TrendingUp, ArrowUpRight, ScrollText, ShieldCheck,
+  CreditCard,
+} from "lucide-react";
+import { Area, AreaChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [series, setSeries] = useState([]);
-  const [users, setUsers] = useState([]);
+  const [revenue, setRevenue] = useState([]);
   const [logs, setLogs] = useState([]);
   const [emergencies, setEmergencies] = useState([]);
-  const [q, setQ] = useState("");
+  const [health, setHealth] = useState(null);
 
   useEffect(() => {
     api.get("/admin/stats").then((r) => setStats(r.data)).catch(() => {});
     api.get("/admin/usage-series", { params: { days: 7 } }).then((r) => setSeries(r.data)).catch(() => {});
-    api.get("/admin/audit-logs", { params: { limit: 30 } }).then((r) => setLogs(r.data)).catch(() => {});
+    api.get("/admin/revenue-series", { params: { months: 12 } }).then((r) => setRevenue(r.data)).catch(() => {});
+    api.get("/admin/audit-logs", { params: { limit: 8 } }).then((r) => setLogs(r.data)).catch(() => {});
     api.get("/admin/emergency-queue").then((r) => setEmergencies(r.data)).catch(() => {});
+    api.get("/admin/system-health").then((r) => setHealth(r.data)).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      api.get("/admin/users", { params: { q, limit: 25 } }).then((r) => setUsers(r.data)).catch(() => {});
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  const KPIS = [
-    { l: "Total users", v: stats?.total_users ?? "—", icon: Users },
-    { l: "AI assessments", v: stats?.total_assessments ?? "—", icon: Brain, sub: `${stats?.assessments_7d ?? 0} in last 7d` },
-    { l: "Doctors", v: stats?.total_doctors ?? "—", icon: Stethoscope },
-    { l: "Emergencies 24h", v: stats?.emergencies_24h ?? "—", icon: Siren, tone: "crimson" },
-  ];
+  const fmtCurrency = (v) => {
+    if (v === null || v === undefined) return "—";
+    if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
+    if (v >= 1e3) return `$${(v / 1e3).toFixed(1)}k`;
+    return `$${Number(v).toFixed(0)}`;
+  };
+  const fmtCount = (v) => (v === null || v === undefined ? "—" : v.toLocaleString());
 
   return (
-    <AppLayout title="Admin Console">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <div className="eyebrow">Operations overview</div>
-          <h2 className="font-display text-3xl font-light tracking-tight mt-1">Platform health</h2>
-        </div>
-        <span className="hidden sm:inline-flex items-center gap-2 px-3 h-9 rounded-xl bg-[hsl(var(--success)/0.15)] text-[hsl(var(--success))] text-xs font-semibold"><span className="size-2 rounded-full bg-[hsl(var(--success))] animate-pulse" /> All systems operational</span>
+    <AdminLayout title="Operations overview" eyebrow="Admin Console">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Kpi label="MRR" value={fmtCurrency(stats?.mrr)} delta={`${stats?.paid_users ?? 0} paid users`} icon={CreditCard} testId="kpi-mrr" />
+        <Kpi label="Active users" value={fmtCount(stats?.total_users)} delta={`${stats?.total_patients ?? 0} patients`} icon={Users} testId="kpi-users" />
+        <Kpi label="AI assessments / 7d" value={fmtCount(stats?.assessments_7d)} delta={`${fmtCount(stats?.total_assessments)} total`} icon={Brain} testId="kpi-assessments" />
+        <Kpi label="Doctors / Clinics" value={`${stats?.total_doctors ?? 0} / ${stats?.total_clinics ?? 0}`} delta={`${stats?.total_telemed ?? 0} consults`} icon={Building2} testId="kpi-network" />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {KPIS.map((k) => (
-          <div key={k.l} className="glass-strong rounded-3xl p-5">
-            <div className="flex items-center justify-between">
-              <div className="eyebrow">{k.l}</div>
-              <div className={`size-9 rounded-xl bg-[hsl(var(--bg-alt))] grid place-items-center`}><k.icon className="size-4 text-[hsl(var(--brand))]" /></div>
-            </div>
-            <div className="mt-2 font-display text-3xl font-light">{k.v}</div>
-            {k.sub && <div className="text-xs text-[hsl(var(--text-muted))] mt-1 flex items-center gap-1"><TrendingUp className="size-3 text-[hsl(var(--success))]" /> {k.sub}</div>}
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <div className="lg:col-span-2 glass-strong rounded-3xl p-7">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 glass-strong rounded-3xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <div className="eyebrow">AI usage · 7d</div>
-              <h3 className="font-display text-xl font-medium mt-1">Daily breakdown</h3>
+              <div className="text-xs font-bold uppercase tracking-widest text-primary">Revenue · last 12 months</div>
+              <h3 className="text-xl font-semibold mt-1">
+                {fmtCurrency((stats?.arr ?? 0))} ARR
+                {revenue.length > 1 && revenue[revenue.length - 2]?.revenue > 0 ? (
+                  <span className="ml-2 text-sm font-medium text-emerald-glow">
+                    {(((revenue[revenue.length - 1].revenue / revenue[revenue.length - 2].revenue) - 1) * 100).toFixed(0)}% MoM
+                  </span>
+                ) : null}
+              </h3>
             </div>
+            <Link to="/admin/payments" className="text-xs font-semibold text-primary inline-flex items-center gap-1" data-testid="overview-export">
+              View payments <ArrowUpRight className="size-3" />
+            </Link>
           </div>
           <div className="h-64">
             <ResponsiveContainer>
-              <BarChart data={series}>
-                <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={11} stroke="hsl(var(--text-muted))" />
-                <YAxis axisLine={false} tickLine={false} fontSize={11} stroke="hsl(var(--text-muted))" />
-                <Tooltip contentStyle={{ background: "white", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }} />
-                <Bar dataKey="assessments" fill="hsl(var(--brand))" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="reports" fill="hsl(var(--terracotta))" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="images" fill="hsl(var(--ochre))" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="voice" fill="hsl(var(--sage-dark))" radius={[8, 8, 0, 0]} />
-              </BarChart>
+              <AreaChart data={revenue}>
+                <defs>
+                  <linearGradient id="rg" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.5} />
+                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="month" axisLine={false} tickLine={false} fontSize={11} />
+                <YAxis axisLine={false} tickLine={false} fontSize={11} />
+                <Tooltip contentStyle={{ background: "white", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }} formatter={(v) => fmtCurrency(v)} />
+                <Area type="monotone" dataKey="revenue" stroke="hsl(var(--primary))" strokeWidth={2.5} fill="url(#rg)" />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className="rounded-3xl p-7 bg-[hsl(var(--crimson)/0.06)] border border-[hsl(var(--crimson)/0.25)]">
-            <div className="flex items-center gap-2 text-[hsl(var(--crimson))]"><Siren className="size-5" /><h3 className="font-display text-lg font-medium">Emergency queue</h3></div>
-            <div className="mt-3 font-display text-3xl font-light">{emergencies.length}</div>
-            <div className="text-xs text-[hsl(var(--text-muted))]">Critical cases triaged recently</div>
-            <div className="mt-3 space-y-2 max-h-40 overflow-y-auto scrollbar-thin">
-              {emergencies.slice(0, 5).map((e) => (
-                <div key={e.id} className="text-xs bg-white rounded-lg p-2 border border-[hsl(var(--border))]">
-                  <div className="font-semibold capitalize">{e.result?.verdict?.replaceAll("_", " ")}</div>
-                  <div className="text-[hsl(var(--text-muted))]">{e.symptoms?.slice(0, 2).join(", ")}</div>
-                </div>
-              ))}
-            </div>
+        <div className="glass-strong rounded-3xl p-6">
+          <div className="text-xs font-bold uppercase tracking-widest text-primary">AI assessments · 7d</div>
+          <div className="text-2xl font-bold mt-2">{fmtCount(stats?.assessments_7d)}</div>
+          <div className="text-xs text-emerald-glow font-semibold flex items-center gap-1">
+            <TrendingUp className="size-3" /> vs 7-day window
           </div>
-          <div className="glass-strong rounded-3xl p-7">
-            <div className="flex items-center gap-2 mb-3"><ShieldCheck className="size-5 text-[hsl(var(--brand))]" /><h3 className="font-display text-lg font-medium">System health</h3></div>
-            {[
-              { k: "API uptime", v: "99.98 %" }, { k: "AI latency p95", v: "1.3 s" }, { k: "Storage", v: "Online" }, { k: "DB ping", v: "8 ms" },
-            ].map((s) => (
-              <div key={s.k} className="flex items-center justify-between py-2 text-sm border-b border-[hsl(var(--border))] last:border-0">
-                <span>{s.k}</span><span className="font-semibold text-[hsl(var(--success))]">{s.v}</span>
-              </div>
-            ))}
+          <div className="h-40 mt-4">
+            <ResponsiveContainer>
+              <BarChart data={series}>
+                <XAxis dataKey="date" axisLine={false} tickLine={false} fontSize={11} />
+                <Bar dataKey="total" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                <Tooltip contentStyle={{ background: "white", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 glass-strong rounded-3xl overflow-hidden">
-          <div className="p-6 flex items-center justify-between border-b border-[hsl(var(--border))]">
-            <h3 className="font-display text-lg font-medium">Users</h3>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[hsl(var(--text-muted))]" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-9 pl-9 pr-3 rounded-lg bg-white border border-[hsl(var(--border))] text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--brand))]" data-testid="admin-search-users" />
-            </div>
+          <div className="p-6 flex items-center justify-between">
+            <h3 className="text-xl font-semibold">Recent activity</h3>
+            <Link to="/admin/audit" className="text-xs font-semibold text-primary" data-testid="overview-view-audit">View all</Link>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[hsl(var(--bg-alt))] text-xs uppercase tracking-wider text-[hsl(var(--text-muted))]">
-                <tr><th className="text-left p-3 font-semibold">User</th><th className="text-left p-3 font-semibold">Role</th><th className="text-left p-3 font-semibold hidden md:table-cell">Plan</th><th className="text-left p-3 font-semibold">Status</th><th className="text-left p-3 font-semibold hidden md:table-cell">Joined</th></tr>
+              <thead className="bg-card text-xs text-muted-foreground uppercase tracking-wider">
+                <tr>
+                  <th className="text-left p-3 font-semibold">Action</th>
+                  <th className="text-left p-3 font-semibold hidden md:table-cell">Actor</th>
+                  <th className="text-left p-3 font-semibold">Target</th>
+                  <th className="text-left p-3 font-semibold hidden md:table-cell">Time</th>
+                </tr>
               </thead>
-              <tbody className="divide-y divide-[hsl(var(--border))]">
-                {users.map((u) => (
-                  <tr key={u.user_id} className="bg-white">
-                    <td className="p-3">
-                      <div className="font-semibold">{u.name}</div>
-                      <div className="text-xs text-[hsl(var(--text-muted))]">{u.email}</div>
-                    </td>
-                    <td className="p-3 capitalize">{u.role?.replaceAll("_", " ")}</td>
-                    <td className="p-3 hidden md:table-cell capitalize">{u.plan}</td>
-                    <td className="p-3">
-                      <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] px-2 py-1 rounded-full ${u.active !== false ? "bg-[hsl(var(--success)/0.12)] text-[hsl(var(--success))]" : "bg-[hsl(var(--terracotta)/0.12)] text-[hsl(var(--terracotta))]"}`}>{u.active !== false ? "Active" : "Inactive"}</span>
-                    </td>
-                    <td className="p-3 text-[hsl(var(--text-muted))] hidden md:table-cell">{new Date(u.created_at).toLocaleDateString()}</td>
+              <tbody className="divide-y divide-border bg-card/40">
+                {logs.length === 0 ? (
+                  <tr><td colSpan={4} className="p-6 text-center text-muted-foreground text-sm">No activity yet.</td></tr>
+                ) : logs.slice(0, 8).map((l) => (
+                  <tr key={l.id} data-testid={`overview-audit-${l.id}`}>
+                    <td className="p-3 font-medium capitalize">{(l.action || "").replaceAll(".", " · ")}</td>
+                    <td className="p-3 text-muted-foreground hidden md:table-cell font-mono text-xs truncate max-w-[180px]">{l.user_id}</td>
+                    <td className="p-3 text-muted-foreground font-mono text-xs truncate max-w-[160px]">{l.target || "—"}</td>
+                    <td className="p-3 text-muted-foreground hidden md:table-cell">{l.created_at ? new Date(l.created_at).toLocaleString() : ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -141,19 +128,54 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="glass-strong rounded-3xl p-6">
-          <div className="flex items-center gap-2 mb-3"><ScrollText className="size-5 text-[hsl(var(--brand))]" /><h3 className="font-display text-lg font-medium">Audit log</h3></div>
-          <div className="space-y-2 max-h-96 overflow-y-auto scrollbar-thin">
-            {logs.map((l) => (
-              <div key={l.id} className="text-xs p-3 rounded-xl border border-[hsl(var(--border))] bg-white">
-                <div className="font-semibold">{l.action}</div>
-                <div className="text-[hsl(var(--text-muted))] truncate">{l.user_id}</div>
-                <div className="text-[hsl(var(--text-muted))]">{new Date(l.created_at).toLocaleString()}</div>
-              </div>
-            ))}
+        <div className="space-y-6">
+          <div className="glass-strong rounded-3xl p-6" data-testid="overview-health">
+            <div className="text-xs font-bold uppercase tracking-widest text-primary mb-3 flex items-center gap-2"><ShieldCheck className="size-4" /> System health</div>
+            <Health k="API" v={health?.db_ok ? "OK" : "Down"} ok={health?.db_ok} />
+            <Health k="DB latency" v={health?.db_ping_ms !== null && health?.db_ping_ms !== undefined ? `${health.db_ping_ms} ms` : "—"} ok={true} />
+            <Health k="Users coll." v={health?.collection_counts?.users?.toLocaleString() ?? "—"} ok={true} />
+            <Health k="Audit log" v={health?.collection_counts?.audit_logs?.toLocaleString() ?? "—"} ok={true} />
+          </div>
+
+          <div className="rounded-3xl p-6 bg-danger/5 border border-danger/30" data-testid="overview-emergency">
+            <div className="flex items-center gap-2 text-danger">
+              <Siren className="size-5" />
+              <h3 className="font-semibold">Emergency monitoring</h3>
+            </div>
+            <div className="mt-3 text-3xl font-bold">{emergencies.length}</div>
+            <div className="text-xs text-muted-foreground">Active critical cases escalated</div>
+            <Link to="/admin/emergency" className="mt-4 w-full h-10 rounded-xl gradient-brand text-white font-semibold inline-flex items-center justify-center gap-1.5 shadow-glow" data-testid="overview-emergency-cta">
+              Open queue
+            </Link>
           </div>
         </div>
       </div>
-    </AppLayout>
+    </AdminLayout>
   );
 }
+
+function Kpi({ label, value, delta, icon: Icon, testId }) {
+  return (
+    <div className="glass-strong rounded-3xl p-5" data-testid={testId}>
+      <div className="flex items-center justify-between">
+        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
+        <div className="size-9 rounded-xl bg-primary/10 grid place-items-center"><Icon className="size-4 text-primary" /></div>
+      </div>
+      <div className="mt-2 text-2xl sm:text-3xl font-bold">{value}</div>
+      <div className="text-xs text-emerald-glow font-semibold flex items-center gap-1 mt-1">
+        <TrendingUp className="size-3" /> {delta}
+      </div>
+    </div>
+  );
+}
+
+function Health({ k, v, ok }) {
+  return (
+    <div className="flex items-center justify-between py-2 text-sm border-b border-border last:border-0">
+      <span className="font-medium">{k}</span>
+      <span className={`font-mono ${ok ? "text-emerald-glow" : "text-danger"}`}>{v}</span>
+    </div>
+  );
+}
+
+// (icon imports above already include CreditCard)

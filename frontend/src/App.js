@@ -19,6 +19,12 @@ import Appointments from "@/pages/Appointments";
 import EmergencyCenter from "@/pages/EmergencyCenter";
 import Notifications from "@/pages/Notifications";
 import AdminDashboard from "@/pages/AdminDashboard";
+import {
+  UserManagement, ClinicManagement, DoctorManagement, Subscriptions, Payments,
+  AIUsage, Reports as AdminReports, EmergencyMonitoring, SystemPage,
+  AdminNotifications, Content as AdminContent, SupportTickets, AuditLogs,
+  SecurityCenter, ApiPage, AdminSettings,
+} from "@/pages/admin/AdminSections";
 import SharedReports from "@/pages/SharedReports";
 import SharedReport from "@/pages/SharedReport";
 import Telemedicine from "@/pages/Telemedicine";
@@ -85,6 +91,22 @@ function AppInner() {
       <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
 
       <Route path="/admin" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminDashboard /></ProtectedRoute>} />
+      <Route path="/admin/users" element={<ProtectedRoute roles={["super_admin", "admin"]}><UserManagement /></ProtectedRoute>} />
+      <Route path="/admin/clinics" element={<ProtectedRoute roles={["super_admin", "admin"]}><ClinicManagement /></ProtectedRoute>} />
+      <Route path="/admin/doctors" element={<ProtectedRoute roles={["super_admin", "admin"]}><DoctorManagement /></ProtectedRoute>} />
+      <Route path="/admin/subscriptions" element={<ProtectedRoute roles={["super_admin", "admin"]}><Subscriptions /></ProtectedRoute>} />
+      <Route path="/admin/payments" element={<ProtectedRoute roles={["super_admin", "admin"]}><Payments /></ProtectedRoute>} />
+      <Route path="/admin/ai-usage" element={<ProtectedRoute roles={["super_admin", "admin"]}><AIUsage /></ProtectedRoute>} />
+      <Route path="/admin/reports" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminReports /></ProtectedRoute>} />
+      <Route path="/admin/emergency" element={<ProtectedRoute roles={["super_admin", "admin"]}><EmergencyMonitoring /></ProtectedRoute>} />
+      <Route path="/admin/system" element={<ProtectedRoute roles={["super_admin", "admin"]}><SystemPage /></ProtectedRoute>} />
+      <Route path="/admin/notifications" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminNotifications /></ProtectedRoute>} />
+      <Route path="/admin/content" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminContent /></ProtectedRoute>} />
+      <Route path="/admin/support" element={<ProtectedRoute roles={["super_admin", "admin", "support_agent"]}><SupportTickets /></ProtectedRoute>} />
+      <Route path="/admin/audit" element={<ProtectedRoute roles={["super_admin", "admin"]}><AuditLogs /></ProtectedRoute>} />
+      <Route path="/admin/security" element={<ProtectedRoute roles={["super_admin", "admin"]}><SecurityCenter /></ProtectedRoute>} />
+      <Route path="/admin/api" element={<ProtectedRoute roles={["super_admin", "admin"]}><ApiPage /></ProtectedRoute>} />
+      <Route path="/admin/settings" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminSettings /></ProtectedRoute>} />
     </Routes>
   );
 }
