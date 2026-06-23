@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import AppLayout from "@/components/AppLayout";
 import { api } from "@/lib/api";
 import { Crosshair, Search, MapPin, Phone, Globe, Loader2, Navigation } from "lucide-react";
@@ -46,6 +46,8 @@ export default function DoctorFinder() {
   const [places, setPlaces] = useState([]);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [mapReady, setMapReady] = useState(false);
+  useEffect(() => { setMapReady(true); }, []);
 
   const detect = () => {
     if (!navigator.geolocation) { toast.error("Geolocation not supported"); return; }
@@ -110,22 +112,28 @@ export default function DoctorFinder() {
           </div>
 
           <div className="rounded-3xl overflow-hidden border border-[hsl(var(--border))] h-[60vh]">
-            <MapContainer center={[center.lat, center.lng]} zoom={13} className="h-full w-full">
-              <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              <Recenter lat={center.lat} lng={center.lng} />
-              <Marker position={[center.lat, center.lng]}><Popup>You are here</Popup></Marker>
-              {places.map((p) => (
-                <Marker key={p.id} position={[p.lat, p.lng]} icon={colorIcon(p.kind)} eventHandlers={{ click: () => setSelected(p) }}>
-                  <Popup>
-                    <div className="text-sm">
-                      <div className="font-semibold">{p.name}</div>
-                      <div className="text-xs text-gray-500 capitalize">{p.kind}</div>
-                      <div className="text-xs mt-1">{(p.distance_m / 1000).toFixed(2)} km away</div>
-                    </div>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
+            {mapReady ? (
+              <MapContainer center={[center.lat, center.lng]} zoom={13} className="h-full w-full">
+                <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <Recenter lat={center.lat} lng={center.lng} />
+                <Marker position={[center.lat, center.lng]}><Popup>You are here</Popup></Marker>
+                {places.map((p) => (
+                  <Marker key={p.id} position={[p.lat, p.lng]} icon={colorIcon(p.kind)} eventHandlers={{ click: () => setSelected(p) }}>
+                    <Popup>
+                      <div className="text-sm">
+                        <div className="font-semibold">{p.name}</div>
+                        <div className="text-xs text-gray-500 capitalize">{p.kind}</div>
+                        <div className="text-xs mt-1">{(p.distance_m / 1000).toFixed(2)} km away</div>
+                      </div>
+                    </Popup>
+                  </Marker>
+                ))}
+              </MapContainer>
+            ) : (
+              <div className="h-full w-full grid place-items-center bg-[hsl(var(--bg-alt))]">
+                <Loader2 className="size-6 animate-spin text-[hsl(var(--brand))]" />
+              </div>
+            )}
           </div>
         </div>
 

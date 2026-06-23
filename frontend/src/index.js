@@ -14,10 +14,10 @@ const queryClient = new QueryClient({
 });
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
+// Note: React.StrictMode removed because react-leaflet 4.x re-initialises the
+// Leaflet map under double-invoked effects, which breaks Doctor Finder.
 root.render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </React.StrictMode>,
+  <QueryClientProvider client={queryClient}>
+    <App />
+  </QueryClientProvider>
 );
