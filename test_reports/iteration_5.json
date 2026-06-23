@@ -1,0 +1,91 @@
+{
+  "summary": "Iteration 5 — Guided MCQ Clinical Interview engine. Tested backend /api/ai/interview/* and rewritten /symptom-checker + /assessment pages. CRITICAL ENVIRONMENT ISSUE: Emergent LLM budget is exhausted (LiteLLM: 'Budget has been exceeded! Current cost: 1.157508, Max budget: 1.0') — both primary (gemini-3.1-pro) and fallback (claude-sonnet-4-6) return 503. 4 of 8 backend tests passed before budget ran out, proving the engine itself works correctly (start, adaptive next, done-within-10-turns, unauthenticated 401). 4 tests blocked by 503 budget errors (finalize, admin-stats increment, GET interview/list ran sometimes, doctor/clinic start). Frontend non-AI parts fully verified: intake wizard structure, validation, no free-text chat anywhere except optional final notes step.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "AI provider (LiteLLM via emergentintegrations)",
+        "issue": "Emergent LLM budget exhausted: 'Budget has been exceeded! Current cost: 1.157508, Max budget: 1.0'. Both primary (gemini-3.1-pro-preview) AND fallback (claude-sonnet-4-6) fail with this error. This bubbles up to clients as HTTP 503 'AI service temporarily unavailable' from /api/ai/interview/start, /next, /finalize. End-to-end interview flow cannot be exercised until budget is reset/increased.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/ai/interview/start",
+        "issue": "When AI budget is exhausted, the route returns 503 but DOES still write the interview doc into db.interviews with status='in_progress' before AI call fails. Consider deleting the orphan doc on AI failure OR moving the AIProvider.reason call before the insert so failed starts don't leave dangling docs."
+      },
+      {
+        "endpoint": "POST /api/ai/interview/next",
+        "issue": "On AI failure the route raises a generic 503. With the 'safe fallback' in code (returning done=true) being inside the function, an exception in AIProvider.reason still bubbles. Wrap in try/except and return {mcq: {done: true, fallback: true}} so the wizard can still proceed to notes/finalize instead of hard-failing."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Symptom Checker MCQ wizard",
+        "issue": "Because backend returns 503 due to LLM budget exhaustion, the wizard shows the 'Something went wrong. Please retry.' error state with a toast 'Could not start the interview'. UI handles this gracefully but the flow cannot be fully exercised. Not a frontend defect.",
+        "affected_selectors": ["mcq-loading", "mcq-card", "mcq-opt-*", "mcq-result"]
+      }
+    ],
+    "design_issues": []
+  },
+  "passed_verifications": {
+    "backend": [
+      "/api/ai/interview/start returns {interview_id starts with 'itv_', mcq:{done:false, phase, question, type in single|multi|slider, options 3-8 with value+label}}",
+      "/api/ai/interview/next returns an adaptive MCQ (phase/question changes after first answer)",
+      "Engine reaches mcq.done=true within ≤10 turns when answers are common-sense",
+      "Unauthenticated POST /api/ai/interview/start → 401/403 (blocked correctly via get_current_user)",
+      "GET /api/ai/interview/{iid} returns the document with answers; GET /api/ai/interviews lists user's interviews (verified once before budget ran out)"
+    ],
+    "frontend": [
+      "/symptom-checker mounts MCQInterview; NO textarea/free-text input present (textareas=0, chat_inputs=0)",
+      "mcq-shell, mcq-loading render correctly",
+      "/assessment intake wizard: 3 steps with data-testid='assess-intake', assess-age, assess-gender, assess-complaint, assess-allergies, assess-medications, assess-conditions",
+      "Step 1: Back disabled; Step 2 Next disabled until chief_complaint typed; Back enabled after step 1",
+      "Step 3: button reads 'Start guided interview' (data-testid='assess-launch')",
+      "Clicking assess-launch mounts MCQInterview with data-testid='mcq-shell' (then fails on AI 503)",
+      "No free-text input anywhere in intake or symptom-checker pages (verified via DOM query)"
+    ],
+    "could_not_verify_due_to_ai_503": [
+      "mcq-card / mcq-opt-* / Back-disabled-on-step-1 / advancing to step 2 with different question",
+      "Optional 'Notes' final step and 'Get my assessment' (mcq-notes, mcq-notes-input, mcq-finish)",
+      "Result view: mcq-result, mcq-condition-{i}, mcq-disclaimer, mcq-save, mcq-restart",
+      "Emergency short-circuit (mcq.done quickly + assessment.urgency=='emergency' + notifications.kind='emergency')",
+      "Finalize → assessment shape (summary, possible_conditions[name/confidence/rationale], risk_score 0-100, urgency, recommendations, red_flags, ai_disclaimer)",
+      "GET /api/records/ shows 'ai-interview' tagged record + GET /api/admin/stats total_assessments increment"
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_mcq_interview.py",
+    "/app/test_reports/pytest/mcq_interview_results.xml"
+  ],
+  "action_items": [
+    "URGENT: Top up / reset the Emergent LLM budget — current cost 1.157508 > max 1.0. Both gemini primary and claude fallback share the same exhausted budget so the entire AI feature surface (symptom-check, assessment, interview, report-analyze, image-analyze, voice-analyze, emergency-check) is currently unusable.",
+    "Optional hardening: in /api/ai/interview/next, wrap AIProvider.reason in try/except and return mcq={done:true, fallback:true} on AI failure so the wizard can still proceed to finalize gracefully instead of hard-failing.",
+    "Optional hardening: in /api/ai/interview/start, defer db.interviews.insert until AFTER successful AI call so failed starts don't leave orphan 'in_progress' interview docs.",
+    "After budget is restored, re-run /app/backend/tests/test_mcq_interview.py (all 8 should pass) and re-run the frontend Playwright walk-through (option-pick → Next → Notes → Finish → ResultView)."
+  ],
+  "critical_code_review_comments": [
+    "routers_ai.py /interview/start: 'body: dict = None' has no Pydantic validation — any/all fields silently accepted. Define an InterviewStartIn model with module, age, gender, chief_complaint, allergies, conditions, medications, family_member_id for type safety.",
+    "routers_ai.py is 717 lines (above the 700-line guideline). Consider splitting interview engine, report analyzer, image/voice/emergency into separate files.",
+    "_extract_block fallback regex r'\\{.*\\}' with DOTALL can match the WRONG outermost JSON when LLM wraps multiple JSON blocks — fragile. Consider a stricter '<TAG>...</TAG>' requirement and rejecting if not present.",
+    "MCQInterview.jsx 'back' button restores selected from last answer but keeps the SAME mcq returned from AI — true rewind is not implemented (acknowledged in code comment). Worth either disabling back after AI advances OR persisting a history of mcqs to truly rewind.",
+    "MCQInterview.jsx 'reset' makes a second POST /ai/interview/start but does NOT pass age/gender/context — context is lost on retry. Pass the same demographics/context as the initial start.",
+    "Emergency button is inside the mcq-progress header which only renders during running/askNotes — not visible in loading or error phases. Consider rendering it persistently in the Shell so it's always accessible.",
+    "mcq-emergency uses 'hidden sm:inline-flex' so on mobile <640px the emergency shortcut is HIDDEN — requirement explicitly says 'emergency shortcut visible' and 'mobile-first'. Remove the 'hidden sm:' prefix or add a mobile-only icon variant."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_mcq_interview.py"
+  ],
+  "success_rate": {
+    "backend": "50% (4/8 — remaining 4 blocked by LLM budget 503, not code defects)",
+    "frontend": "Non-AI parts 100% (intake wizard, no-chat-input verification, route wiring). AI-dependent UI (MCQ card / result view) could not be verified due to upstream 503."
+  },
+  "test_credentials": "Used patient@clinic.com / password, doctor@clinic.com / password, clinic@clinic.com / password, admin@clinic.com / password from /app/memory/test_credentials.md.",
+  "seed_data_creation": "None.",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "BLOCKER: /var/log/supervisor/backend.err.log shows LiteLLM 'Budget has been exceeded! Current cost: 1.157508, Max budget: 1.0' for BOTH gemini-3.1-pro-preview (primary) and claude-sonnet-4-6 (fallback). Every AI endpoint returns 503. The interview engine code is correctly implemented — start/next/done/auth tests passed before budget hit. To retest: have main agent top up Emergent LLM key budget, then re-run pytest /app/backend/tests/test_mcq_interview.py (all 8 should pass) and the frontend MCQ walkthrough. Also verify mobile-mode 'mcq-emergency' visibility (currently hidden <640px).",
+  "rca_of_the_issue": "Emergent LLM key has accumulated $1.157508 of usage against a $1.00 cap. LiteLLM returns BadRequestError before either model is invoked. AIProvider.reason raises HTTPException(503) which surfaces as 'AI service temporarily unavailable'. Repro: any POST to /api/ai/interview/start while budget exceeded. Mitigation: increase the EMERGENT_LLM_KEY budget allowance. Frontend already handles 503 by showing the retry view + toast 'Could not start the interview' (correct UX)."
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="8" time="207.886" timestamp="2026-06-23T20:31:10.403955+00:00" hostname="agent-env-57a1582b-47a4-4a6e-969b-fe4a1afb62ec"><testcase classname="backend.tests.test_mcq_interview" name="test_interview_start_shape" time="9.542" /><testcase classname="backend.tests.test_mcq_interview" name="test_interview_next_adapts" time="23.151" /><testcase classname="backend.tests.test_mcq_interview" name="test_interview_done_within_10_turns" time="55.393" /><testcase classname="backend.tests.test_mcq_interview" name="test_interview_finalize_with_and_without_notes" time="80.583"><failure message="KeyError: 'interview_id'">backend/tests/test_mcq_interview.py:182: in test_interview_finalize_with_and_without_notes
+    iid2, answers2, _ = _chain_answers(patient_token)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/tests/test_mcq_interview.py:105: in _chain_answers
+    iid = r.json()["interview_id"]
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'interview_id'</failure></testcase><testcase classname="backend.tests.test_mcq_interview" name="test_finalize_creates_health_record_and_increments_admin_stats" time="37.745"><failure message="AssertionError: {&quot;detail&quot;:&quot;AI service temporarily unavailable&quot;}&#10;assert 503 == 200&#10; +  where 503 = &lt;Response [503]&gt;.status_code">backend/tests/test_mcq_interview.py:198: in test_finalize_creates_health_record_and_increments_admin_stats
+    iid, answers, _ = _chain_answers(patient_token)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/tests/test_mcq_interview.py:149: in _chain_answers
+    assert rn.status_code == 200, rn.text
+E   AssertionError: {"detail":"AI service temporarily unavailable"}
+E   assert 503 == 200
+E    +  where 503 = &lt;Response [503]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_mcq_interview" name="test_get_interview_and_list" time="0.333"><failure message="KeyError: 'interview_id'">backend/tests/test_mcq_interview.py:224: in test_get_interview_and_list
+    iid = r.json()["interview_id"]
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'interview_id'</failure></testcase><testcase classname="backend.tests.test_mcq_interview" name="test_unauthenticated_blocked" time="0.108" /><testcase classname="backend.tests.test_mcq_interview" name="test_doctor_and_clinic_can_start_interview" time="0.971"><failure message="AssertionError: non-patient role got 503: {&quot;detail&quot;:&quot;AI service temporarily unavailable&quot;}&#10;assert 503 == 200&#10; +  where 503 = &lt;Response [503]&gt;.status_code">backend/tests/test_mcq_interview.py:247: in test_doctor_and_clinic_can_start_interview
+    assert r.status_code == 200, f"non-patient role got {r.status_code}: {r.text}"
+E   AssertionError: non-patient role got 503: {"detail":"AI service temporarily unavailable"}
+E   assert 503 == 200
+E    +  where 503 = &lt;Response [503]&gt;.status_code</failure></testcase></testsuite></testsuites>

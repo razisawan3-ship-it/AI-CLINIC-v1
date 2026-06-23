@@ -1,165 +1,138 @@
 import { useState } from "react";
 import AppLayout from "@/components/AppLayout";
-import { api } from "@/lib/api";
-import { AssessmentPanel } from "./SymptomChecker";
-import { ArrowRight, Loader2, ArrowUp, Sparkle, CheckCircle2 } from "lucide-react";
-import { toast, Toaster } from "sonner";
-import { ShareButton } from "@/components/ShareButton";
+import MCQInterview from "@/components/MCQInterview";
+import { ArrowRight, Sparkle, ChevronRight, ChevronLeft, Stethoscope } from "lucide-react";
 
-const STEPS = ["Demographics", "Chief complaint", "History", "Dialogue"];
+const STEPS = ["About you", "Reason", "History"];
 
 export default function Assessment() {
   const [step, setStep] = useState(0);
-  const [demo, setDemo] = useState({ age: 30, gender: "female", chief_complaint: "", allergies: "", medications: "", conditions: "" });
-  const [assessmentId, setAssessmentId] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  const [demo, setDemo] = useState({
+    age: 30, gender: "female", chief_complaint: "",
+    allergies: "", medications: "", conditions: "",
+  });
+  const [launched, setLaunched] = useState(false);
 
-  const startAssessment = async () => {
-    setBusy(true);
-    try {
-      const payload = {
-        age: parseInt(demo.age, 10),
-        gender: demo.gender,
-        chief_complaint: demo.chief_complaint,
-        allergies: demo.allergies.split(",").map((s) => s.trim()).filter(Boolean),
-        medications: demo.medications.split(",").map((s) => s.trim()).filter(Boolean),
-        conditions: demo.conditions.split(",").map((s) => s.trim()).filter(Boolean),
-      };
-      const { data } = await api.post("/ai/assessment/start", payload);
-      setAssessmentId(data.assessment_id);
-      setMessages([{ role: "assistant", content: data.reply }]);
-      if (data.assessment) setResult(data.assessment);
-      setStep(3);
-    } catch (err) {
-      toast.error(err?.response?.data?.detail || "Could not start assessment");
-    } finally {
-      setBusy(false);
-    }
-  };
+  if (launched) {
+    return (
+      <AppLayout title="AI Assessment">
+        <MCQInterview
+          module="assessment"
+          title="AI Clinical Assessment"
+          subtitle="A guided interview tailored to your context. Pick options — no typing needed until the optional final step."
+          chiefComplaint={demo.chief_complaint}
+          context={{
+            age: parseInt(demo.age, 10),
+            gender: demo.gender,
+            allergies: demo.allergies.split(",").map((s) => s.trim()).filter(Boolean),
+            medications: demo.medications.split(",").map((s) => s.trim()).filter(Boolean),
+            conditions: demo.conditions.split(",").map((s) => s.trim()).filter(Boolean),
+          }}
+        />
+      </AppLayout>
+    );
+  }
 
-  const turn = async () => {
-    if (!input.trim() || !assessmentId) return;
-    setBusy(true);
-    setMessages((m) => [...m, { role: "user", content: input.trim() }]);
-    const msg = input.trim();
-    setInput("");
-    try {
-      const { data } = await api.post("/ai/assessment/turn", { assessment_id: assessmentId, user_message: msg });
-      setMessages((m) => [...m, { role: "assistant", content: data.reply }]);
-      if (data.assessment) setResult(data.assessment);
-    } catch (err) {
-      toast.error("AI request failed");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const canNext =
+    (step === 0 && demo.age && demo.gender) ||
+    (step === 1 && demo.chief_complaint.trim().length > 2) ||
+    step === 2;
 
   return (
     <AppLayout title="AI Assessment">
-      <Toaster position="top-right" richColors />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Step indicator */}
-          <div className="glass-strong rounded-3xl p-5 flex items-center gap-3 overflow-x-auto">
-            {STEPS.map((s, i) => (
-              <div key={s} className="flex items-center gap-3">
-                <div className={`size-7 rounded-full grid place-items-center text-xs font-bold ${i <= step ? "brand-gradient text-white" : "bg-[hsl(var(--bg-alt))] text-[hsl(var(--text-muted))]"}`}>{i < step ? <CheckCircle2 className="size-3.5" /> : i + 1}</div>
-                <div className={`text-sm font-semibold whitespace-nowrap ${i <= step ? "" : "text-[hsl(var(--text-muted))]"}`}>{s}</div>
-                {i < STEPS.length - 1 && <div className="w-8 h-px bg-[hsl(var(--border))]" />}
-              </div>
-            ))}
-          </div>
-
-          {step < 3 ? (
-            <div className="glass-strong rounded-3xl p-7 space-y-4">
-              {step === 0 && (
-                <>
-                  <div className="eyebrow">Step 1 · Demographics</div>
-                  <h2 className="font-display text-2xl font-medium">Tell us about you</h2>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Age"><input type="number" min={0} max={120} value={demo.age} onChange={(e) => setDemo({ ...demo, age: e.target.value })} className={inputCls} data-testid="assess-age" /></Field>
-                    <Field label="Gender">
-                      <select value={demo.gender} onChange={(e) => setDemo({ ...demo, gender: e.target.value })} className={inputCls} data-testid="assess-gender">
-                        <option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
-                      </select>
-                    </Field>
-                  </div>
-                  <div className="flex justify-end pt-2">
-                    <button onClick={() => setStep(1)} className={primaryBtn} data-testid="assess-next-1">Next <ArrowRight className="size-4" /></button>
-                  </div>
-                </>
-              )}
-              {step === 1 && (
-                <>
-                  <div className="eyebrow">Step 2 · Chief complaint</div>
-                  <h2 className="font-display text-2xl font-medium">What's bothering you today?</h2>
-                  <Field label="Describe your main symptom">
-                    <textarea rows={4} value={demo.chief_complaint} onChange={(e) => setDemo({ ...demo, chief_complaint: e.target.value })}
-                      placeholder="e.g. Sharp pain in my lower right abdomen for 4 hours, worse on movement."
-                      className={inputCls + " py-3 min-h-[120px]"}
-                      data-testid="assess-complaint" />
-                  </Field>
-                  <div className="flex justify-between pt-2">
-                    <button onClick={() => setStep(0)} className={secondaryBtn}>Back</button>
-                    <button disabled={!demo.chief_complaint.trim()} onClick={() => setStep(2)} className={primaryBtn} data-testid="assess-next-2">Next <ArrowRight className="size-4" /></button>
-                  </div>
-                </>
-              )}
-              {step === 2 && (
-                <>
-                  <div className="eyebrow">Step 3 · Health history</div>
-                  <h2 className="font-display text-2xl font-medium">Helps the AI reason better</h2>
-                  <Field label="Allergies (comma separated)">
-                    <input value={demo.allergies} onChange={(e) => setDemo({ ...demo, allergies: e.target.value })} placeholder="penicillin, peanuts" className={inputCls} data-testid="assess-allergies" />
-                  </Field>
-                  <Field label="Current medications">
-                    <input value={demo.medications} onChange={(e) => setDemo({ ...demo, medications: e.target.value })} placeholder="lisinopril, vitamin D" className={inputCls} data-testid="assess-meds" />
-                  </Field>
-                  <Field label="Known conditions">
-                    <input value={demo.conditions} onChange={(e) => setDemo({ ...demo, conditions: e.target.value })} placeholder="hypertension, asthma" className={inputCls} data-testid="assess-conditions" />
-                  </Field>
-                  <div className="flex justify-between pt-2">
-                    <button onClick={() => setStep(1)} className={secondaryBtn}>Back</button>
-                    <button onClick={startAssessment} disabled={busy} className={primaryBtn} data-testid="assess-start">
-                      {busy ? <Loader2 className="size-4 animate-spin" /> : <>Start AI assessment <ArrowRight className="size-4" /></>}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="glass-strong rounded-3xl h-[calc(100vh-16rem)] flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4 scrollbar-thin">
-                {messages.map((m, i) => (
-                  <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                    {m.role === "assistant" && <div className="size-8 rounded-full brand-gradient text-white grid place-items-center mr-2 shrink-0"><Sparkle className="size-3.5" /></div>}
-                    <div className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                      m.role === "user" ? "brand-gradient text-white rounded-br-sm" : "bg-white border border-[hsl(var(--border))] rounded-bl-sm"
-                    }`}>{cleanText(m.content)}</div>
-                  </div>
-                ))}
-                {busy && <div className="text-xs text-[hsl(var(--text-muted))] flex items-center gap-2"><Loader2 className="size-3.5 animate-spin" /> Thinking…</div>}
-              </div>
-              <div className="px-4 py-4 border-t border-[hsl(var(--border))] bg-[hsl(var(--bg-alt))]">
-                <div className="flex items-end gap-2 rounded-2xl border border-[hsl(var(--border))] bg-white p-2">
-                  <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); turn(); } }} rows={1} placeholder="Answer the AI's question…" className="flex-1 bg-transparent resize-none text-sm px-2 py-2 focus:outline-none" data-testid="assess-input" />
-                  <button onClick={turn} disabled={!input.trim() || busy} className="size-9 rounded-xl brand-gradient text-white grid place-items-center disabled:opacity-50" data-testid="assess-send">
-                    {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-5">
+          <div className="text-xs font-bold uppercase tracking-widest text-primary">Pre-interview intake</div>
+          <h2 className="mt-1 text-3xl font-bold tracking-tight">Set up your <span className="gradient-text">AI assessment</span></h2>
+          <p className="text-sm text-muted-foreground mt-1">Three quick steps so the AI has clinical context. The actual interview is multiple-choice.</p>
         </div>
 
-        <div className="space-y-6">
-          <AssessmentPanel assessment={result} />
-          {result && assessmentId && (
-            <ShareButton sourceKind="assessment" sourceId={assessmentId} label="Share with doctor" className="w-full justify-center" testId="share-assessment-btn" />
+        {/* progress */}
+        <div className="glass rounded-2xl p-4 mb-5 flex items-center gap-3">
+          {STEPS.map((s, i) => (
+            <div key={s} className={`flex-1 h-1.5 rounded-full ${i <= step ? "gradient-brand" : "bg-border"}`} />
+          ))}
+          <div className="text-[10px] font-bold uppercase tracking-widest text-primary ml-3 whitespace-nowrap">Step {step + 1} of {STEPS.length}</div>
+        </div>
+
+        <div className="glass-strong rounded-3xl p-6 lg:p-8" data-testid="assess-intake">
+          {step === 0 && (
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-primary mb-1">About you</div>
+              <h3 className="text-xl lg:text-2xl font-bold">Tell the AI about yourself</h3>
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Age">
+                  <input type="number" min={1} max={120} value={demo.age} onChange={(e) => setDemo({ ...demo, age: e.target.value })} className={inp} data-testid="assess-age" />
+                </Field>
+                <Field label="Sex assigned at birth">
+                  <select value={demo.gender} onChange={(e) => setDemo({ ...demo, gender: e.target.value })} className={inp} data-testid="assess-gender">
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                    <option value="intersex">Intersex / Other</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                  </select>
+                </Field>
+              </div>
+            </div>
           )}
+
+          {step === 1 && (
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-primary mb-1">Reason for visit</div>
+              <h3 className="text-xl lg:text-2xl font-bold">In one short line — what brings you here?</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Just a phrase. Example: "chest pain since this morning", "rash on right arm", "persistent cough".</p>
+              <input
+                value={demo.chief_complaint}
+                onChange={(e) => setDemo({ ...demo, chief_complaint: e.target.value })}
+                placeholder="Chief complaint…"
+                className="mt-5 w-full rounded-2xl border border-border bg-card px-4 h-12 text-base focus:outline-none focus:ring-2 focus:ring-primary/30"
+                data-testid="assess-complaint"
+              />
+            </div>
+          )}
+
+          {step === 2 && (
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-primary mb-1">Medical history</div>
+              <h3 className="text-xl lg:text-2xl font-bold">Anything ongoing the AI should know?</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Optional. Comma-separated. Leave blank if none.</p>
+              <div className="mt-5 space-y-3">
+                <Field label="Allergies">
+                  <input value={demo.allergies} onChange={(e) => setDemo({ ...demo, allergies: e.target.value })} className={inp} placeholder="e.g. penicillin, peanuts" data-testid="assess-allergies" />
+                </Field>
+                <Field label="Current medications">
+                  <input value={demo.medications} onChange={(e) => setDemo({ ...demo, medications: e.target.value })} className={inp} placeholder="e.g. metformin 500mg, aspirin" data-testid="assess-medications" />
+                </Field>
+                <Field label="Chronic conditions">
+                  <input value={demo.conditions} onChange={(e) => setDemo({ ...demo, conditions: e.target.value })} className={inp} placeholder="e.g. asthma, hypertension" data-testid="assess-conditions" />
+                </Field>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-7 flex items-center gap-3">
+            <button onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className="h-11 px-4 rounded-xl bg-card border border-border text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40" data-testid="assess-back">
+              <ChevronLeft className="size-4" /> Back
+            </button>
+            <div className="flex-1" />
+            {step < STEPS.length - 1 ? (
+              <button onClick={() => setStep((s) => s + 1)} disabled={!canNext} className="h-11 px-6 rounded-xl gradient-brand text-white font-semibold text-sm shadow-glow inline-flex items-center gap-2 disabled:opacity-50" data-testid="assess-next">
+                Next <ChevronRight className="size-4" />
+              </button>
+            ) : (
+              <button onClick={() => setLaunched(true)} className="h-11 px-6 rounded-xl gradient-brand text-white font-semibold text-sm shadow-glow inline-flex items-center gap-2" data-testid="assess-launch">
+                <Stethoscope className="size-4" /> Start guided interview <ArrowRight className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 glass rounded-2xl p-4 flex items-start gap-3 text-sm">
+          <div className="size-9 rounded-xl gradient-brand grid place-items-center text-white shrink-0"><Sparkle className="size-4" /></div>
+          <div>
+            <div className="font-semibold">What happens next</div>
+            <div className="text-xs text-muted-foreground mt-0.5">The AI will ask 5-7 short multiple-choice questions tailored to your reason. You can add an optional note only at the end.</div>
+          </div>
         </div>
       </div>
     </AppLayout>
@@ -169,13 +142,10 @@ export default function Assessment() {
 function Field({ label, children }) {
   return (
     <label className="block">
-      <div className="text-xs font-semibold text-[hsl(var(--text-secondary))] mb-1">{label}</div>
+      <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">{label}</div>
       {children}
     </label>
   );
 }
-function cleanText(t) { return (t || "").replace(/<ASSESSMENT>[\s\S]*?<\/ASSESSMENT>/g, "").trim() || "(see assessment panel)"; }
 
-const inputCls = "w-full h-11 rounded-xl border border-[hsl(var(--border))] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--brand))]";
-const primaryBtn = "inline-flex h-11 items-center gap-2 px-5 rounded-xl brand-gradient text-white font-semibold disabled:opacity-60 hover:scale-[1.02] transition";
-const secondaryBtn = "inline-flex h-11 items-center gap-2 px-5 rounded-xl bg-white border border-[hsl(var(--border))] font-semibold hover:bg-[hsl(var(--bg-alt))]";
+const inp = "w-full h-11 rounded-xl border border-border bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
