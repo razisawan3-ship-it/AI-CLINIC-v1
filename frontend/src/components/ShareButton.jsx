@@ -60,9 +60,25 @@ export function ShareModal({ sourceKind, sourceId, onClose }) {
     }
   };
 
-  const copy = (text, label = "Link") => {
-    navigator.clipboard.writeText(text);
-    toast.success(`${label} copied`);
+  const copy = async (text, label = "Link") => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback for non-secure / sandboxed contexts
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus(); ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      toast.success(`${label} copied`);
+    } catch {
+      toast.message(`Copy unavailable — select and copy manually: ${text}`);
+    }
   };
 
   const emailDoctor = async () => {
