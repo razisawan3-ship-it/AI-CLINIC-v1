@@ -7,6 +7,7 @@ SEED_USERS = [
     {"email": "admin@clinic.com", "password": "password", "name": "Super Admin", "role": "super_admin"},
     {"email": "patient@clinic.com", "password": "password", "name": "Demo Patient", "role": "patient"},
     {"email": "doctor@clinic.com", "password": "password", "name": "Dr. Lena Park", "role": "doctor"},
+    {"email": "clinic@clinic.com", "password": "password", "name": "Northgate Clinic Manager", "role": "clinic"},
 ]
 
 

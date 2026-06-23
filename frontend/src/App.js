@@ -1,6 +1,6 @@
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
@@ -21,7 +21,23 @@ import Notifications from "@/pages/Notifications";
 import AdminDashboard from "@/pages/AdminDashboard";
 import SharedReports from "@/pages/SharedReports";
 import SharedReport from "@/pages/SharedReport";
+import Telemedicine from "@/pages/Telemedicine";
+import TelemedicineRoom from "@/pages/TelemedicineRoom";
+import Prescriptions from "@/pages/Prescriptions";
+import { DoctorDashboard, DoctorPatients, DoctorConsultation } from "@/pages/DoctorPortal";
+import ClinicDashboard from "@/pages/ClinicDashboard";
+import Billing from "@/pages/Billing";
 import "@/App.css";
+
+// Smart dashboard router — sends each role to their canonical landing screen.
+function RoleHome() {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role === "doctor") return <Navigate to="/doctor" replace />;
+  if (user.role === "clinic") return <Navigate to="/clinic" replace />;
+  if (user.role === "super_admin" || user.role === "admin") return <Navigate to="/admin" replace />;
+  return <PatientDashboard />;
+}
 
 function AppInner() {
   const location = useLocation();
@@ -36,7 +52,7 @@ function AppInner() {
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/shared/:token" element={<SharedReport />} />
 
-      <Route path="/dashboard" element={<ProtectedRoute><PatientDashboard /></ProtectedRoute>} />
+      <Route path="/dashboard" element={<ProtectedRoute><RoleHome /></ProtectedRoute>} />
       <Route path="/assessment" element={<ProtectedRoute><Assessment /></ProtectedRoute>} />
       <Route path="/symptom-checker" element={<ProtectedRoute><SymptomChecker /></ProtectedRoute>} />
       <Route path="/report-analyzer" element={<ProtectedRoute><ReportAnalyzer /></ProtectedRoute>} />
@@ -49,6 +65,25 @@ function AppInner() {
       <Route path="/emergency" element={<ProtectedRoute><EmergencyCenter /></ProtectedRoute>} />
       <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
       <Route path="/shares" element={<ProtectedRoute><SharedReports /></ProtectedRoute>} />
+
+      {/* Phase 2 — Telemedicine */}
+      <Route path="/telemedicine" element={<ProtectedRoute><Telemedicine /></ProtectedRoute>} />
+      <Route path="/telemedicine/:sid" element={<ProtectedRoute><TelemedicineRoom /></ProtectedRoute>} />
+
+      {/* Phase 2 — Prescriptions */}
+      <Route path="/prescriptions" element={<ProtectedRoute><Prescriptions /></ProtectedRoute>} />
+
+      {/* Phase 2 — Doctor portal */}
+      <Route path="/doctor" element={<ProtectedRoute roles={["doctor", "admin", "super_admin"]}><DoctorDashboard /></ProtectedRoute>} />
+      <Route path="/doctor/patients" element={<ProtectedRoute roles={["doctor", "admin", "super_admin"]}><DoctorPatients /></ProtectedRoute>} />
+      <Route path="/doctor/patients/:patientId" element={<ProtectedRoute roles={["doctor", "admin", "super_admin"]}><DoctorConsultation /></ProtectedRoute>} />
+
+      {/* Phase 2 — Clinic portal */}
+      <Route path="/clinic" element={<ProtectedRoute roles={["clinic", "admin", "super_admin"]}><ClinicDashboard /></ProtectedRoute>} />
+
+      {/* Phase 2 — Billing */}
+      <Route path="/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
+
       <Route path="/admin" element={<ProtectedRoute roles={["super_admin", "admin"]}><AdminDashboard /></ProtectedRoute>} />
     </Routes>
   );

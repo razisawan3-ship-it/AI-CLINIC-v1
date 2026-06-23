@@ -2,7 +2,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Brain, Stethoscope, FileText, ImageIcon, Mic, HeartPulse,
   Users, Calendar, MapPin, Siren, Bell, Settings, LogOut, ShieldCheck, Menu, X,
-  Search, ChevronRight, Share2,
+  Search, ChevronRight, Share2, Video, Pill, CreditCard, Building2, Briefcase,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
@@ -20,10 +20,40 @@ const PATIENT_NAV = [
   { to: "/family", label: "Family Profiles", icon: Users },
   { to: "/doctors", label: "Doctor Finder", icon: MapPin },
   { to: "/appointments", label: "Appointments", icon: Calendar },
+  { to: "/telemedicine", label: "Telemedicine", icon: Video },
+  { to: "/prescriptions", label: "Prescriptions", icon: Pill },
   { to: "/emergency", label: "Emergency", icon: Siren },
   { to: "/shares", label: "Shared Reports", icon: Share2 },
   { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/billing", label: "Plan & Billing", icon: CreditCard },
 ];
+
+const DOCTOR_NAV = [
+  { to: "/doctor", label: "Doctor Dashboard", icon: Briefcase },
+  { to: "/doctor/patients", label: "My Patients", icon: Users },
+  { to: "/telemedicine", label: "Telemedicine", icon: Video },
+  { to: "/prescriptions", label: "Prescriptions", icon: Pill },
+  { to: "/appointments", label: "Appointments", icon: Calendar },
+  { to: "/shares", label: "Shared with me", icon: Share2 },
+  { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/billing", label: "Plan & Billing", icon: CreditCard },
+];
+
+const CLINIC_NAV = [
+  { to: "/clinic", label: "Clinic Portal", icon: Building2 },
+  { to: "/doctor/patients", label: "Patients", icon: Users },
+  { to: "/appointments", label: "Appointments", icon: Calendar },
+  { to: "/prescriptions", label: "Prescriptions", icon: Pill },
+  { to: "/telemedicine", label: "Telemedicine", icon: Video },
+  { to: "/notifications", label: "Notifications", icon: Bell },
+  { to: "/billing", label: "Plan & Billing", icon: CreditCard },
+];
+
+function navForRole(role) {
+  if (role === "doctor") return DOCTOR_NAV;
+  if (role === "clinic") return CLINIC_NAV;
+  return PATIENT_NAV;
+}
 
 export default function AppLayout({ children, title = "Dashboard" }) {
   const { user, logout } = useAuth();
@@ -46,6 +76,7 @@ export default function AppLayout({ children, title = "Dashboard" }) {
 
   const initials = (user?.name || user?.email || "AC").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
   const isAdmin = user && (user.role === "super_admin" || user.role === "admin");
+  const navItems = navForRole(user?.role);
 
   return (
     <div className="relative min-h-screen flex">
@@ -81,7 +112,7 @@ export default function AppLayout({ children, title = "Dashboard" }) {
           </div>
 
           <nav className="flex-1 overflow-y-auto px-3 pb-6 space-y-0.5 scrollbar-thin">
-            {PATIENT_NAV.map((it) => {
+            {navItems.map((it) => {
               const Icon = it.icon;
               return (
                 <NavLink
