@@ -1,0 +1,109 @@
+{
+  "theme_and_archetype": {
+    "theme": "Light",
+    "archetype": "1 (Organic & Earthy)",
+    "description": "A premium, spa-like, and highly trustworthy healthtech platform. It avoids the clinical 'mint green and generic white' look, instead favoring a grounded, natural, and calm visual language."
+  },
+  "typography": {
+    "font_families": {
+      "headings": "Outfit, sans-serif",
+      "body": "Manrope, sans-serif"
+    },
+    "scale_and_classes": {
+      "h1": "text-4xl md:text-5xl lg:text-6xl font-light tracking-tighter text-primary-dark",
+      "h2": "text-2xl md:text-3xl lg:text-4xl font-medium tracking-tight text-primary-dark",
+      "h3": "text-xl md:text-2xl font-medium text-primary-dark",
+      "h4": "text-lg md:text-xl font-semibold text-primary-dark",
+      "body_large": "text-lg leading-relaxed text-neutral-700",
+      "body_base": "text-base leading-relaxed text-neutral-600",
+      "body_small": "text-sm text-neutral-500",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-accent-terracotta"
+    }
+  },
+  "color_palette": {
+    "background": {
+      "default": "#F9F8F6",
+      "surface": "#FFFFFF",
+      "surface_alt": "#E3E8E1"
+    },
+    "text": {
+      "primary": "#1A2421",
+      "secondary": "#4A5D58",
+      "muted": "#7A8C87"
+    },
+    "brand": {
+      "primary": "#2C423F",
+      "primary_hover": "#3A5552",
+      "sage_light": "#E3E8E1",
+      "sage_dark": "#8DA19A"
+    },
+    "accents": {
+      "terracotta": "#C27A62",
+      "ochre": "#D99C5B",
+      "emergency_crimson": "#9B3324"
+    },
+    "status": {
+      "success": "#3E664F",
+      "warning": "#C27A62",
+      "error": "#9B3324",
+      "info": "#4A5D58"
+    }
+  },
+  "layout_and_spacing": {
+    "generous_spacing": "Use p-8, p-12, p-16 to provide breathing room. Avoid cramped layouts.",
+    "marketing_grid": "Bento-style grids with gap-8 to gap-12. Asymmetrical balance (e.g., col-span-8 next to col-span-4).",
+    "dashboard_grid": "Modular control-room grid with gap-6. Responsive mobile-first (grid-cols-1 md:grid-cols-3 lg:grid-cols-4).",
+    "container_borders": "Containers with borders must use p-6 or p-8 to prevent text collision. Radii should be rounded-2xl for a softer feel.",
+    "alignment": "Left-align text and forms for readability. Center align only for hero headings and empty states."
+  },
+  "components": {
+    "buttons": "Primary: bg-[#2C423F] text-white hover:bg-[#3A5552]. Secondary: bg-[#E3E8E1] text-[#2C423F] hover:bg-[#D5DCD3]. Add subtle shadow and transition-all duration-200.",
+    "cards": "Flat surfaces (bg-white) with 1px solid border-[#E3E8E1] and soft ambient shadow (shadow-sm). For premium widgets, use a subtle 2px 'Inner Glow' highlight.",
+    "inputs": "Shadcn standard but customized: rounded-xl, border-[#8DA19A]/30, focus:ring-2 focus:ring-[#2C423F] focus:border-transparent. High contrast text.",
+    "badges": "For AI explainability, use soft pill-shaped badges (bg-[#E3E8E1] text-[#2C423F]) with a micro-icon.",
+    "navigation": "Dashboard: Collapsible left-sidebar with icons + text. Landing: Glassmorphism sticky header (backdrop-blur-xl bg-white/70, border-b border-white/40)."
+  },
+  "motion_and_interaction": {
+    "hover_states": "Buttons and cards should lift slightly (-translate-y-1) and increase shadow (shadow-md).",
+    "transitions": "Use transition-transform duration-300 ease-out for structural elements.",
+    "page_transitions": "Use Framer Motion for gentle fade-in and slide-up (y: 20 -> y: 0) for progressive disclosure.",
+    "accessibility": "Respect prefers-reduced-motion. High contrast on focus states."
+  },
+  "modules_and_pages": {
+    "landing_page": "High impact, generous white space. Parallax hero section with organic abstract backgrounds. Feature grids should break symmetry.",
+    "auth": "Clean split-screen design. One side solid color/image with quote, the other a clean JWT/Google OAuth form.",
+    "patient_dashboard": "Single-metric focus (e.g., 'Health Score'). Modular widgets for Quick Assessment, Upcoming Appointments, Recent Records. Show AI risk scores prominently but calmly.",
+    "ai_assessment_center": "Multi-step wizard (Demographics -> Symptoms -> Uploads). Use progressive disclosure. Display 'AI Confidence Level' and 'Risk Score' with clean data viz.",
+    "symptom_checker": "Chat-style interface. Use a distinct background color (e.g., #F9F8F6) to separate chat from structural UI. Include quick-reply chips.",
+    "report_and_image_analyzer": "Large, clear file dropzones with dashed borders. After upload, show OCR/findings in a structured, readable list with AI badges highlighting anomalies.",
+    "voice_analyzer": "Visual audio wave animation during recording. Split screen showing live transcription and AI analysis side-by-side.",
+    "health_records_and_family": "Timeline view for records. Tabular or card grid for family profiles with clear hierarchy.",
+    "doctor_finder": "Split view: Google Maps on left/top, list of doctors on right/bottom. Filter chips for specialties.",
+    "emergency_center": "Radical shift in UI. Deep crimson background (#9B3324), stark white text, pulsing alert indicators. Large CTAs for immediate escalation.",
+    "admin_dashboard": "Data-dense but breathable. Use Shadcn charts (Recharts) for analytics (users, doctors, AI usage). Tabular data for Audit Logs."
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "style": "Duotone for marketing/hero elements, Regular for dense dashboard UI.",
+    "installation": "yarn add @phosphor-icons/react"
+  },
+  "testing": {
+    "directive": "All interactive elements (buttons, links, form inputs) MUST include a data-testid attribute in kebab-case."
+  },
+  "image_urls": {
+    "hero_background": "https://images.pexels.com/photos/35238884/pexels-photo-35238884.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "hero_background_alt": "https://images.pexels.com/photos/16714995/pexels-photo-16714995.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "clinic_interior": "https://images.pexels.com/photos/16571739/pexels-photo-16571739.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "doctor_portrait_1": "https://images.pexels.com/photos/15962798/pexels-photo-15962798.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "doctor_portrait_2": "https://images.pexels.com/photos/6749765/pexels-photo-6749765.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "patient_consultation": "https://images.pexels.com/photos/12635375/pexels-photo-12635375.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+  },
+  "instructions_to_main_agent": [
+    "Follow the Organic & Earthy archetype. Do NOT use default Tailwind blue or generic mint green.",
+    "Rely heavily on Shadcn UI components but override their default borders, radii, and shadows to match this guide.",
+    "Ensure all components are built as .js files, not .tsx.",
+    "Do NOT use placeholder image services. Use the exact URLs provided in this JSON.",
+    "Build out the multi-persona navigation carefully, distinguishing Patient vs. Admin views.",
+    "Apply data-testid to every interactive element for QA."
+  ]
+}
