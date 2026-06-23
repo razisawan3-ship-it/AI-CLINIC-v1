@@ -169,10 +169,26 @@ export default function MCQInterview({
   const reset = () => {
     setIid(null); setMcq(null); setHistory([]); setSelected([]); setSlider(5);
     setNotes(""); setAssessment(null); setAskNotes(false); setPhase("loading");
-    // re-mount by re-running start
+    // re-start with the SAME context
     (async () => {
-      const { data } = await api.post("/ai/interview/start", { module, chief_complaint: chiefComplaint });
-      setIid(data.interview_id); setMcq(data.mcq); setPhase("running");
+      try {
+        const { data } = await api.post("/ai/interview/start", {
+          module,
+          chief_complaint: chiefComplaint,
+          age: context?.age,
+          gender: context?.gender,
+          allergies: context?.allergies || [],
+          conditions: context?.conditions || [],
+          medications: context?.medications || [],
+          family_member_id: context?.family_member_id,
+        });
+        setIid(data.interview_id);
+        setMcq(data.mcq);
+        setPhase("running");
+      } catch {
+        toast.error("Could not restart the interview");
+        setPhase("error");
+      }
     })();
   };
 
@@ -235,8 +251,8 @@ export default function MCQInterview({
             <div className="h-full gradient-brand transition-all" style={{ width: `${askNotes ? 100 : pct}%` }} />
           </div>
         </div>
-        <a href="/emergency" className="hidden sm:inline-flex h-10 items-center gap-2 px-3 rounded-xl bg-danger/10 text-danger text-xs font-semibold hover:bg-danger/15" data-testid="mcq-emergency">
-          <Siren className="size-4" /> Emergency
+        <a href="/emergency" className="inline-flex h-10 items-center gap-1.5 px-3 rounded-xl bg-danger/10 text-danger text-xs font-semibold hover:bg-danger/15" data-testid="mcq-emergency">
+          <Siren className="size-4" /> <span className="hidden sm:inline">Emergency</span>
         </a>
       </div>
 

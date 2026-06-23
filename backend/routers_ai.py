@@ -195,7 +195,14 @@ You are receiving a STRUCTURED CLINICAL INTERVIEW (key-value Q&A) instead of fre
 
 
 class InterviewStartIn(BaseModel):
-    pass
+    module: Optional[str] = "symptom_checker"
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    allergies: Optional[list[str]] = None
+    conditions: Optional[list[str]] = None
+    medications: Optional[list[str]] = None
+    family_member_id: Optional[str] = None
+    chief_complaint: Optional[str] = None
 
 
 class InterviewAnswer(BaseModel):
@@ -238,23 +245,45 @@ def _build_interview_convo(answers: list, demographics: dict, ctx: dict) -> str:
 
 @router.post("/interview/start")
 async def interview_start(
-    body: dict = None,
+    body: InterviewStartIn,
     user: dict = Depends(get_current_user),
 ):
-    body = body or {}
     iid = f"itv_{new_id()}"
-    demographics = {
-        "age": body.get("age"),
-        "gender": body.get("gender"),
-    }
+    demographics = {"age": body.age, "gender": body.gender}
     ctx = {
-        "allergies": body.get("allergies") or [],
-        "conditions": body.get("conditions") or [],
-        "medications": body.get("medications") or [],
-        "family_member_id": body.get("family_member_id"),
-        "module": body.get("module") or "symptom_checker",  # symptom_checker | assessment
-        "chief_complaint": body.get("chief_complaint"),
+        "allergies": body.allergies or [],
+        "conditions": body.conditions or [],
+        "medications": body.medications or [],
+        "family_member_id": body.family_member_id,
+        "module": body.module or "symptom_checker",
+        "chief_complaint": body.chief_complaint,
     }
+
+    convo = _build_interview_convo([], demographics, ctx)
+    try:
+        raw = await AIProvider.reason(iid, SYSTEM_INTERVIEW, convo)
+        mcq = _extract_block(raw, "MCQ")
+    except Exception as e:
+        logger.warning(f"interview/start AI error: {e}")
+        mcq = None
+    if not mcq:
+        # Safe deterministic fallback so the wizard always starts.
+        mcq = {
+            "done": False, "step": 1, "total_estimated": 6, "phase": "main_symptom",
+            "question": "What's the main area of your body that's bothering you?",
+            "type": "single",
+            "options": [
+                {"value": "head", "label": "Head / Face", "emoji": "🧠"},
+                {"value": "chest", "label": "Chest", "emoji": "❤️"},
+                {"value": "abdomen", "label": "Abdomen / Stomach", "emoji": "🫁"},
+                {"value": "back", "label": "Back"},
+                {"value": "limbs", "label": "Arms / Legs"},
+                {"value": "skin", "label": "Skin"},
+                {"value": "respiratory", "label": "Breathing / Throat"},
+                {"value": "general", "label": "General / Whole body"},
+            ],
+            "fallback": True,
+        }
     doc = {
         "id": iid,
         "user_id": user["user_id"],
@@ -266,24 +295,6 @@ async def interview_start(
         "created_at": now_iso(),
     }
     await db.interviews.insert_one(doc)
-
-    convo = _build_interview_convo([], demographics, ctx)
-    raw = await AIProvider.reason(iid, SYSTEM_INTERVIEW, convo)
-    mcq = _extract_block(raw, "MCQ") or {
-        "done": False, "step": 1, "total_estimated": 6, "phase": "main_symptom",
-        "question": "What's the main area of your body that's bothering you?",
-        "type": "single",
-        "options": [
-            {"value": "head", "label": "Head / Face", "emoji": "🧠"},
-            {"value": "chest", "label": "Chest", "emoji": "❤️"},
-            {"value": "abdomen", "label": "Abdomen / Stomach", "emoji": "🫁"},
-            {"value": "back", "label": "Back"},
-            {"value": "limbs", "label": "Arms / Legs"},
-            {"value": "skin", "label": "Skin"},
-            {"value": "respiratory", "label": "Breathing / Throat"},
-            {"value": "general", "label": "General / Whole body"},
-        ],
-    }
     await audit(user["user_id"], "ai.interview.start", iid, {"module": ctx["module"]})
     return {"interview_id": iid, "mcq": mcq}
 
@@ -297,10 +308,14 @@ async def interview_next(body: InterviewNextIn, user: dict = Depends(get_current
     await db.interviews.update_one({"id": body.interview_id}, {"$set": {"answers": answers, "updated_at": now_iso()}})
 
     convo = _build_interview_convo(answers, itv["demographics"], itv["context"])
-    raw = await AIProvider.reason(body.interview_id, SYSTEM_INTERVIEW, convo)
-    mcq = _extract_block(raw, "MCQ")
+    try:
+        raw = await AIProvider.reason(body.interview_id, SYSTEM_INTERVIEW, convo)
+        mcq = _extract_block(raw, "MCQ")
+    except Exception as e:
+        logger.warning(f"interview/next AI error: {e}")
+        mcq = None
     if mcq is None:
-        # safe fallback — mark done so the user can proceed to finalize
+        # Safe fallback — mark done so the user can proceed to finalize
         mcq = {"done": True, "ready_to_assess": True, "fallback": True}
     return {"interview_id": body.interview_id, "mcq": mcq}
 
@@ -335,8 +350,30 @@ async def interview_finalize(body: InterviewFinalizeIn, user: dict = Depends(get
         lines.append(f"\nAdditional free-text notes from patient: {notes}")
     convo = "\n".join(lines)
 
-    raw = await AIProvider.reason(body.interview_id + "_final", SYSTEM_FINALIZE, convo)
-    assess = _extract_block(raw, "ASSESSMENT")
+    raw = ""
+    assess = None
+    try:
+        raw = await AIProvider.reason(body.interview_id + "_final", SYSTEM_FINALIZE, convo)
+        assess = _extract_block(raw, "ASSESSMENT")
+    except Exception as e:
+        logger.warning(f"interview/finalize AI error: {e}")
+
+    if assess is None:
+        # Deterministic fallback so the user always gets a result.
+        assess = {
+            "summary": "Your guided intake was recorded but the AI engine is temporarily unavailable. Please retry in a few minutes or consult a clinician if symptoms worsen.",
+            "possible_conditions": [],
+            "risk_score": 0,
+            "urgency": "soon",
+            "recommendations": [
+                "Retry the AI assessment in a few minutes.",
+                "If symptoms are severe, worsening, or alarming, contact your clinician or local emergency services.",
+            ],
+            "red_flags": [],
+            "follow_up_questions": [],
+            "ai_disclaimer": "AI Clinic provides informational guidance only and is not a substitute for professional medical care.",
+            "fallback": True,
+        }
 
     update = {"$set": {"answers": answers, "notes": notes, "raw_finalize": raw,
                        "status": "complete" if assess else "needs_review",
