@@ -13,6 +13,11 @@ from routers_doctors import router as doctors_router
 from routers_admin import router as admin_router
 from routers_uploads import router as uploads_router
 from routers_shares import router as shares_router, public_router as shares_public_router
+from routers_telemed import router as telemed_router
+from routers_prescriptions import router as prescriptions_router
+from routers_doctor import router as doctor_router
+from routers_clinic import router as clinic_router
+from routers_billing import router as billing_router, webhook_router as billing_webhook_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
@@ -43,6 +48,12 @@ api.include_router(admin_router)
 api.include_router(uploads_router)
 api.include_router(shares_router)
 api.include_router(shares_public_router)
+api.include_router(telemed_router)
+api.include_router(prescriptions_router)
+api.include_router(doctor_router)
+api.include_router(clinic_router)
+api.include_router(billing_router)
+api.include_router(billing_webhook_router)
 
 app.include_router(api)
 
